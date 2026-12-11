@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Extension Outlook : répondre directement au client (et ses CC) depuis un e-mail transféré par un collègue.",
   "scripts": {
+    "build": "node scripts/build-bundle.mjs",
     "start": "node scripts/dev-server.mjs",
     "test": "node --test test/**/*.test.js",
     "validate": "npx --yes office-addin-manifest validate manifest.xml",

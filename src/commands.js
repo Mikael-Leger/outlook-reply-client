@@ -39,6 +39,15 @@ function setSubjectAsync(item, subject) {
   return callOfficeAsync((cb) => item.subject.setAsync(subject, cb));
 }
 
+function displayNewMessageAsync(formParams) {
+  const mailbox = Office.context.mailbox;
+  if (typeof mailbox.displayNewMessageFormAsync === "function") {
+    return callOfficeAsync((cb) => mailbox.displayNewMessageFormAsync(formParams, cb));
+  }
+  mailbox.displayNewMessageForm(formParams);
+  return Promise.resolve();
+}
+
 function clampNotification(text, max = 145) {
   const s = String(text ?? "").trim();
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
@@ -46,24 +55,32 @@ function clampNotification(text, max = 145) {
 
 async function showNotification(item, message, isError = false) {
   if (!item?.notificationMessages) return;
-  const payload = isError
-    ? {
-        type: Office.MailboxEnums.ItemNotificationMessageType.ErrorMessage,
-        message: clampNotification(message),
-      }
-    : {
-        type: Office.MailboxEnums.ItemNotificationMessageType.InformationalMessage,
-        message: clampNotification(message),
-        icon: "Icon.16x16",
-        persistent: false,
-      };
+  const clamped = clampNotification(message);
+  const infoPayload = {
+    type: Office.MailboxEnums.ItemNotificationMessageType.InformationalMessage,
+    message: clamped,
+    icon: "Icon.16x16",
+    persistent: false,
+  };
+  const errorPayload = {
+    type: Office.MailboxEnums.ItemNotificationMessageType.ErrorMessage,
+    message: clamped,
+  };
 
   try {
     await callOfficeAsync((cb) =>
-      item.notificationMessages.replaceAsync("replyClientStatus", payload, cb),
+      item.notificationMessages.replaceAsync("replyClientStatus", isError ? errorPayload : infoPayload, cb),
     );
   } catch {
-    // Non-blocking: some older hosts restrict notification banners
+    if (!isError) {
+      try {
+        await callOfficeAsync((cb) =>
+          item.notificationMessages.replaceAsync("replyClientStatus", errorPayload, cb),
+        );
+      } catch {
+        // Ignore if notifications are unavailable in this host view
+      }
+    }
   }
 }
 
@@ -92,11 +109,12 @@ export async function replyToClientFromRead(event) {
     });
 
     if (!analysis.ok) {
-      await showNotification(
-        item,
-        "Aucun e-mail client trouvé dans ce message transféré.",
-        true,
-      );
+      const count = analysis.blocks?.length ?? 0;
+      const hint =
+        count === 0
+          ? "Aucun bloc transféré (De:/From:) trouvé dans ce mail."
+          : `Bloc transféré trouvé (${count}), mais aucune adresse e-mail client détectée.`;
+      await showNotification(item, hint, true);
       return;
     }
 
@@ -108,27 +126,24 @@ export async function replyToClientFromRead(event) {
     if (analysis.cc.length > 0) {
       formParams.ccRecipients = analysis.cc;
     }
-    if (analysis.bcc.length > 0) {
-      formParams.bccRecipients = analysis.bcc;
-    }
 
-    Office.context.mailbox.displayNewMessageForm(formParams);
+    await displayNewMessageAsync(formParams);
 
     if (analysis.truncated) {
       await showNotification(
         item,
-        "Mail volumineux simplifié (limite 32 Ko). Pour tout garder, cliquez sur Répondre puis « Répondre au client ».",
+        "Mail volumineux simplifié (limite 32 Ko). Pour tout garder, clique sur Répondre puis « Répondre au client ».",
       );
     }
   } catch (err) {
     console.error("[replyToClientFromRead]", err);
     await showNotification(
       item,
-      `Impossible d'ouvrir la réponse client : ${err.message}`,
+      `Erreur ouverture réponse client : ${err.message}`,
       true,
     );
   } finally {
-    event.completed();
+    if (event?.completed) event.completed();
   }
 }
 
@@ -163,11 +178,12 @@ export async function replyToClientFromCompose(event) {
     });
 
     if (!analysis.ok) {
-      await showNotification(
-        item,
-        "Aucun e-mail client trouvé dans le corps de ce brouillon.",
-        true,
-      );
+      const count = analysis.blocks?.length ?? 0;
+      const hint =
+        count === 0
+          ? "Aucun bloc transféré (De:/From:) trouvé dans ce brouillon."
+          : `Bloc transféré trouvé (${count}), mais aucune adresse e-mail client détectée.`;
+      await showNotification(item, hint, true);
       return;
     }
 
@@ -199,25 +215,39 @@ export async function replyToClientFromCompose(event) {
     console.error("[replyToClientFromCompose]", err);
     await showNotification(
       item,
-      `Impossible de mettre à jour le brouillon : ${err.message}`,
+      `Erreur mise à jour brouillon : ${err.message}`,
       true,
     );
   } finally {
-    event.completed();
+    if (event?.completed) event.completed();
   }
 }
 
-// Register handlers with Office.js
-if (typeof globalThis !== "undefined") {
-  globalThis.replyToClientFromRead = replyToClientFromRead;
-  globalThis.replyToClientFromCompose = replyToClientFromCompose;
+function registerActions() {
+  if (typeof globalThis !== "undefined") {
+    globalThis.replyToClientFromRead = replyToClientFromRead;
+    globalThis.replyToClientFromCompose = replyToClientFromCompose;
+  }
+  if (typeof window !== "undefined") {
+    window.replyToClientFromRead = replyToClientFromRead;
+    window.replyToClientFromCompose = replyToClientFromCompose;
+  }
+  if (typeof Office !== "undefined" && Office.actions?.associate) {
+    Office.actions.associate("replyToClientFromRead", replyToClientFromRead);
+    Office.actions.associate("replyToClientFromCompose", replyToClientFromCompose);
+  }
 }
 
+// Register immediately at top level (required for ExecuteFunction / event runtimes on New Outlook)
+registerActions();
+
 if (typeof Office !== "undefined") {
-  Office.onReady(() => {
-    if (Office.actions?.associate) {
-      Office.actions.associate("replyToClientFromRead", replyToClientFromRead);
-      Office.actions.associate("replyToClientFromCompose", replyToClientFromCompose);
-    }
-  });
+  Office.initialize = function () {
+    registerActions();
+  };
+  if (typeof Office.onReady === "function") {
+    Office.onReady(() => {
+      registerActions();
+    });
+  }
 }

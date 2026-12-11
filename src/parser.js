@@ -308,12 +308,16 @@ export function selectClientBlock(blocks, { mode, selfEmail, colleagueEmails = [
   };
 
   const isBlockColleagueWrapper = (block) => {
-    if (!block?.from?.length) return false;
+    if (!block) return false;
+    const looksForwarded = block.subject ? FORWARD_SUBJECT_REGEX.test(block.subject) : false;
+    // Internal Exchange headers sometimes show display names only (no <email>) on the colleague wrapper
+    if (!block.from?.length) {
+      return Boolean(looksForwarded || (blocks.length >= 2 && blocks[1]?.from?.length > 0));
+    }
     const toOrCcHasSelf =
       Boolean(self) &&
       (block.to.some((e) => normalizeEmail(e) === self) ||
         block.cc.some((e) => normalizeEmail(e) === self));
-    const looksForwarded = block.subject ? FORWARD_SUBJECT_REGEX.test(block.subject) : false;
     const fromIsNotSelf = block.from.some((e) => normalizeEmail(e) !== self);
     return fromIsNotSelf && (toOrCcHasSelf || (isBlockFromColleague(block) && looksForwarded) || looksForwarded);
   };
