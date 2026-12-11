@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Répondre au client — Extension Outlook</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --fg: #1b1f23;
+      --muted: #57606a;
+      --border: #d0d7de;
+      --accent: #0f6cbd;
+      --ok: #1a7f37;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --card: #161b22;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --accent: #479ef5;
+        --ok: #3fb950;
+      }
+    }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      margin: 0;
+      padding: 2rem;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    main {
+      max-width: 600px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.75rem 2rem;
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      margin-bottom: 1rem;
+    }
+    .badge {
+      display: inline-block;
+      background: color-mix(in srgb, var(--ok) 15%, transparent);
+      color: var(--ok);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    p, li { color: var(--muted); line-height: 1.55; }
+    code {
+      background: color-mix(in srgb, var(--border) 45%, transparent);
+      color: var(--fg);
+      padding: 0.12rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="header">
+      <img src="./assets/icon-64.png" width="48" height="48" alt="Icône Répondre au client" />
+      <div>
+        <h1>Répondre au client (Extension Outlook)</h1>
+      </div>
+    </div>
+    <span class="badge">Extension HTTPS active ✓</span>
+    <p>
+      Les fichiers de l'extension sont bien accessibles en HTTPS. Tu peux maintenant charger
+      <a href="./manifest.xml" download="manifest.xml"><code>manifest.xml</code></a> une seule fois dans Outlook :
+    </p>
+    <ol>
+      <li>Ouvre <a href="https://aka.ms/olksideload" target="_blank" rel="noreferrer">https://aka.ms/olksideload</a></li>
+      <li>Va dans <strong>Mes compléments</strong> → <strong>Compléments personnalisés</strong> → <strong>Ajouter à partir d'un fichier…</strong></li>
+      <li>Sélectionne le fichier <code>manifest.xml</code> et confirme l'installation.</li>
+    </ol>
+    <p>
+      Le bouton <strong>Répondre au client</strong> apparaîtra dans la barre d'actions en lecture et en composition
+      (Nouveau Outlook bureau et Outlook Web), sans aucun serveur local à lancer.
+    </p>
+  </main>
+</body>
+</html>

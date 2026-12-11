@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<OfficeApp
+  xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
+  xsi:type="MailApp">
+
+  <Id>f3b8c2a1-7e44-4d9c-9a12-6e8b5f10c3d9</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>ReplyClient</ProviderName>
+  <DefaultLocale>fr-FR</DefaultLocale>
+  <DisplayName DefaultValue="Répondre au client"/>
+  <Description DefaultValue="Répond directement au client et à ses CC depuis un e-mail transféré par un collègue, en mettant le collègue en CC."/>
+  <IconUrl DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-64.png"/>
+  <HighResolutionIconUrl DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-128.png"/>
+  <SupportUrl DefaultValue="https://mikael-leger.github.io/outlook-reply-client/"/>
+
+  <AppDomains>
+    <AppDomain>https://mikael-leger.github.io</AppDomain>
+  </AppDomains>
+
+  <Hosts>
+    <Host Name="Mailbox"/>
+  </Hosts>
+
+  <Requirements>
+    <Sets>
+      <Set Name="Mailbox" MinVersion="1.6"/>
+    </Sets>
+  </Requirements>
+
+  <FormSettings>
+    <Form xsi:type="ItemRead">
+      <DesktopSettings>
+        <SourceLocation DefaultValue="https://mikael-leger.github.io/outlook-reply-client/commands.html"/>
+        <RequestedHeight>250</RequestedHeight>
+      </DesktopSettings>
+    </Form>
+  </FormSettings>
+
+  <Permissions>ReadWriteItem</Permissions>
+
+  <Rule xsi:type="RuleCollection" Mode="Or">
+    <Rule xsi:type="ItemIs" ItemType="Message" FormType="Read"/>
+  </Rule>
+
+  <DisableEntityHighlighting>false</DisableEntityHighlighting>
+
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Requirements>
+      <bt:Sets DefaultMinVersion="1.6">
+        <bt:Set Name="Mailbox"/>
+      </bt:Sets>
+    </Requirements>
+
+    <Hosts>
+      <Host xsi:type="MailHost">
+        <DesktopFormFactor>
+          <FunctionFile resid="Commands.Url"/>
+
+          <ExtensionPoint xsi:type="MessageReadCommandSurface">
+            <OfficeTab id="TabDefault">
+              <Group id="ReadReplyClientGroup">
+                <Label resid="GroupLabel"/>
+                <Control xsi:type="Button" id="ReadReplyClientButton">
+                  <Label resid="ReadButton.Label"/>
+                  <Supertip>
+                    <Title resid="ReadButton.Label"/>
+                    <Description resid="ReadButton.Tooltip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16"/>
+                    <bt:Image size="32" resid="Icon.32x32"/>
+                    <bt:Image size="80" resid="Icon.80x80"/>
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>replyToClientFromRead</FunctionName>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+
+          <ExtensionPoint xsi:type="MessageComposeCommandSurface">
+            <OfficeTab id="TabDefault">
+              <Group id="ComposeReplyClientGroup">
+                <Label resid="GroupLabel"/>
+                <Control xsi:type="Button" id="ComposeReplyClientButton">
+                  <Label resid="ComposeButton.Label"/>
+                  <Supertip>
+                    <Title resid="ComposeButton.Label"/>
+                    <Description resid="ComposeButton.Tooltip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16"/>
+                    <bt:Image size="32" resid="Icon.32x32"/>
+                    <bt:Image size="80" resid="Icon.80x80"/>
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>replyToClientFromCompose</FunctionName>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16x16" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-16.png"/>
+        <bt:Image id="Icon.32x32" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-32.png"/>
+        <bt:Image id="Icon.80x80" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Commands.Url" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/commands.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="GroupLabel" DefaultValue="Réponse client"/>
+        <bt:String id="ReadButton.Label" DefaultValue="Répondre au client"/>
+        <bt:String id="ComposeButton.Label" DefaultValue="Répondre au client"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="ReadButton.Tooltip" DefaultValue="Ouvre une réponse adressée au client d'origine et à ses CC (avec le collègue en CC) en retirant le transfert."/>
+        <bt:String id="ComposeButton.Tooltip" DefaultValue="Remplace les destinataires par le client d'origine et ses CC (collègue en CC) et nettoie le transfert du collègue."/>
+      </bt:LongStrings>
+    </Resources>
+
+    <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides/1.1" xsi:type="VersionOverridesV1_1">
+      <Requirements>
+        <bt:Sets DefaultMinVersion="1.6">
+          <bt:Set Name="Mailbox"/>
+        </bt:Sets>
+      </Requirements>
+
+      <Hosts>
+        <Host xsi:type="MailHost">
+          <DesktopFormFactor>
+            <SupportsSharedFolders>true</SupportsSharedFolders>
+            <FunctionFile resid="Commands.Url"/>
+
+            <ExtensionPoint xsi:type="MessageReadCommandSurface">
+              <OfficeTab id="TabDefault">
+                <Group id="ReadReplyClientGroupV11">
+                  <Label resid="GroupLabel"/>
+                  <Control xsi:type="Button" id="ReadReplyClientButtonV11">
+                    <Label resid="ReadButton.Label"/>
+                    <Supertip>
+                      <Title resid="ReadButton.Label"/>
+                      <Description resid="ReadButton.Tooltip"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Icon.16x16"/>
+                      <bt:Image size="32" resid="Icon.32x32"/>
+                      <bt:Image size="80" resid="Icon.80x80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>replyToClientFromRead</FunctionName>
+                    </Action>
+                  </Control>
+                </Group>
+              </OfficeTab>
+            </ExtensionPoint>
+
+            <ExtensionPoint xsi:type="MessageComposeCommandSurface">
+              <OfficeTab id="TabDefault">
+                <Group id="ComposeReplyClientGroupV11">
+                  <Label resid="GroupLabel"/>
+                  <Control xsi:type="Button" id="ComposeReplyClientButtonV11">
+                    <Label resid="ComposeButton.Label"/>
+                    <Supertip>
+                      <Title resid="ComposeButton.Label"/>
+                      <Description resid="ComposeButton.Tooltip"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Icon.16x16"/>
+                      <bt:Image size="32" resid="Icon.32x32"/>
+                      <bt:Image size="80" resid="Icon.80x80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>replyToClientFromCompose</FunctionName>
+                    </Action>
+                  </Control>
+                </Group>
+              </OfficeTab>
+            </ExtensionPoint>
+          </DesktopFormFactor>
+        </Host>
+      </Hosts>
+
+      <Resources>
+        <bt:Images>
+          <bt:Image id="Icon.16x16" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-16.png"/>
+          <bt:Image id="Icon.32x32" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-32.png"/>
+          <bt:Image id="Icon.80x80" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-80.png"/>
+        </bt:Images>
+        <bt:Urls>
+          <bt:Url id="Commands.Url" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/commands.html"/>
+        </bt:Urls>
+        <bt:ShortStrings>
+          <bt:String id="GroupLabel" DefaultValue="Réponse client"/>
+          <bt:String id="ReadButton.Label" DefaultValue="Répondre au client"/>
+          <bt:String id="ComposeButton.Label" DefaultValue="Répondre au client"/>
+        </bt:ShortStrings>
+        <bt:LongStrings>
+          <bt:String id="ReadButton.Tooltip" DefaultValue="Ouvre une réponse adressée au client d'origine et à ses CC (avec le collègue en CC) en retirant le transfert."/>
+          <bt:String id="ComposeButton.Tooltip" DefaultValue="Remplace les destinataires par le client d'origine et ses CC (collègue en CC) et nettoie le transfert du collègue."/>
+        </bt:LongStrings>
+      </Resources>
+    </VersionOverrides>
+  </VersionOverrides>
+</OfficeApp>
