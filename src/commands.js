@@ -1,7 +1,6 @@
 import { DEFAULT_CONFIG } from "./config.js";
 import { analyzeForwardedEmail, moveTrailingSignatureAboveQuote } from "./parser.js";
 
-const VERSION = "v1.0.4";
 const PENDING_STORAGE_KEY = "replyClientPendingReply";
 const PENDING_TTL_MS = 20000;
 
@@ -223,8 +222,8 @@ async function applyComposeSwitch(item, preset = null) {
 
   const summary =
     cc.length > 0
-      ? `[${VERSION}] Client : ${to.join(", ")} | CC : ${cc.join(", ")}`
-      : `[${VERSION}] Client : ${to.join(", ")}`;
+      ? `Client : ${to.join(", ")} | CC : ${cc.join(", ")}`
+      : `Client : ${to.join(", ")}`;
   await showNotification(item, summary);
   return true;
 }
@@ -260,8 +259,8 @@ export async function replyToClientFromRead(event) {
       const count = analysis.blocks?.length ?? 0;
       const hint =
         count === 0
-          ? `[${VERSION}] Aucun bloc transféré (De:/From:) trouvé dans ce mail.`
-          : `[${VERSION}] Bloc transféré trouvé (${count}), mais aucune adresse client détectée.`;
+          ? "Aucun bloc transféré (De:/From:) trouvé dans ce mail."
+          : `Bloc transféré trouvé (${count}), mais aucune adresse client détectée.`;
       await showNotification(item, hint, true);
       return;
     }
@@ -279,7 +278,7 @@ export async function replyToClientFromRead(event) {
     console.error("[replyToClientFromRead]", err);
     await showNotification(
       item,
-      `[${VERSION}] Erreur ouverture réponse client : ${err.message}`,
+      `Erreur ouverture réponse client : ${err.message}`,
       true,
     );
   } finally {
@@ -299,7 +298,7 @@ export async function replyToClientFromCompose(event) {
     console.error("[replyToClientFromCompose]", err);
     await showNotification(
       item,
-      `[${VERSION}] Erreur mise à jour brouillon : ${err.message}`,
+      `Erreur mise à jour brouillon : ${err.message}`,
       true,
     );
   } finally {

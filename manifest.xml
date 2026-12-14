@@ -7,10 +7,10 @@
   xsi:type="MailApp">
 
   <Id>f3b8c2a1-7e44-4d9c-9a12-6e8b5f10c3d9</Id>
-  <Version>1.0.4.0</Version>
+  <Version>1.0.5.0</Version>
   <ProviderName>ReplyClient</ProviderName>
   <DefaultLocale>fr-FR</DefaultLocale>
-  <DisplayName DefaultValue="Répondre au client (v1.0.4)"/>
+  <DisplayName DefaultValue="Répondre au client"/>
   <Description DefaultValue="Répond directement au client et à ses CC depuis un e-mail transféré par un collègue, en mettant le collègue en CC."/>
   <IconUrl DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-64.png"/>
   <HighResolutionIconUrl DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-128.png"/>
@@ -115,16 +115,16 @@
         <bt:Image id="Icon.80x80" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-80.png"/>
       </bt:Images>
       <bt:Urls>
-        <bt:Url id="Commands.Url" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/commands.html?v=1.0.4"/>
+        <bt:Url id="Commands.Url" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/commands.html?v=1.0.5"/>
       </bt:Urls>
       <bt:ShortStrings>
-        <bt:String id="GroupLabel" DefaultValue="Réponse client (v1.0.4)"/>
-        <bt:String id="ReadButton.Label" DefaultValue="Répondre au client (v1.0.4)"/>
-        <bt:String id="ComposeButton.Label" DefaultValue="Répondre au client (v1.0.4)"/>
+        <bt:String id="GroupLabel" DefaultValue="Réponse client"/>
+        <bt:String id="ReadButton.Label" DefaultValue="Répondre au client"/>
+        <bt:String id="ComposeButton.Label" DefaultValue="Répondre au client"/>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="ReadButton.Tooltip" DefaultValue="[v1.0.4] Ouvre une réponse adressée au client et à ses CC (collègue en CC) en gardant le fil et la signature en haut."/>
-        <bt:String id="ComposeButton.Tooltip" DefaultValue="[v1.0.4] Bascule ce brouillon vers le client et ses CC (collègue en CC) et retire le transfert du collègue."/>
+        <bt:String id="ReadButton.Tooltip" DefaultValue="Ouvre une réponse adressée au client et à ses CC (collègue en CC) en gardant le fil et la signature en haut."/>
+        <bt:String id="ComposeButton.Tooltip" DefaultValue="Bascule ce brouillon vers le client et ses CC (collègue en CC) et retire le transfert du collègue."/>
       </bt:LongStrings>
     </Resources>
 
@@ -210,17 +210,17 @@
           <bt:Image id="Icon.80x80" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/assets/icon-80.png"/>
         </bt:Images>
         <bt:Urls>
-          <bt:Url id="Commands.Url" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/commands.html?v=1.0.4"/>
-          <bt:Url id="JSRuntime.Url" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/dist/commands.bundle.js?v=1.0.4"/>
+          <bt:Url id="Commands.Url" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/commands.html?v=1.0.5"/>
+          <bt:Url id="JSRuntime.Url" DefaultValue="https://mikael-leger.github.io/outlook-reply-client/dist/commands.bundle.js?v=1.0.5"/>
         </bt:Urls>
         <bt:ShortStrings>
-          <bt:String id="GroupLabel" DefaultValue="Réponse client (v1.0.4)"/>
-          <bt:String id="ReadButton.Label" DefaultValue="Répondre au client (v1.0.4)"/>
-          <bt:String id="ComposeButton.Label" DefaultValue="Répondre au client (v1.0.4)"/>
+          <bt:String id="GroupLabel" DefaultValue="Réponse client"/>
+          <bt:String id="ReadButton.Label" DefaultValue="Répondre au client"/>
+          <bt:String id="ComposeButton.Label" DefaultValue="Répondre au client"/>
         </bt:ShortStrings>
         <bt:LongStrings>
-          <bt:String id="ReadButton.Tooltip" DefaultValue="[v1.0.4] Ouvre une réponse adressée au client et à ses CC (collègue en CC) en gardant le fil et la signature en haut."/>
-          <bt:String id="ComposeButton.Tooltip" DefaultValue="[v1.0.4] Bascule ce brouillon vers le client et ses CC (collègue en CC) et retire le transfert du collègue."/>
+          <bt:String id="ReadButton.Tooltip" DefaultValue="Ouvre une réponse adressée au client et à ses CC (collègue en CC) en gardant le fil et la signature en haut."/>
+          <bt:String id="ComposeButton.Tooltip" DefaultValue="Bascule ce brouillon vers le client et ses CC (collègue en CC) et retire le transfert du collègue."/>
         </bt:LongStrings>
       </Resources>
     </VersionOverrides>
