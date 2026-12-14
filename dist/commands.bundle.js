@@ -885,7 +885,7 @@ function analyzeForwardedEmail({
 
 
 
-const VERSION = "v1.0.3";
+const VERSION = "v1.0.4";
 const PENDING_STORAGE_KEY = "replyClientPendingReply";
 const PENDING_TTL_MS = 20000;
 
