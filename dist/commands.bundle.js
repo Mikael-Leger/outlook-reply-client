@@ -885,6 +885,7 @@ function analyzeForwardedEmail({
 
 
 
+const VERSION = "v1.0.3";
 const PENDING_STORAGE_KEY = "replyClientPendingReply";
 const PENDING_TTL_MS = 20000;
 
@@ -934,30 +935,70 @@ function displayReplyAllAsync(item) {
   return Promise.resolve();
 }
 
-function savePendingHandoff(payload) {
+async function savePendingHandoff(payload) {
+  const stamped = { ...payload, ts: Date.now() };
   try {
     if (typeof localStorage !== "undefined") {
-      localStorage.setItem(PENDING_STORAGE_KEY, JSON.stringify({ ...payload, ts: Date.now() }));
+      localStorage.setItem(PENDING_STORAGE_KEY, JSON.stringify(stamped));
     }
   } catch {
     // Ignore storage quota / sandbox restrictions
   }
+  try {
+    const roaming = Office.context?.roamingSettings;
+    if (roaming) {
+      roaming.set(PENDING_STORAGE_KEY, JSON.stringify(stamped));
+      await callOfficeAsync((cb) => roaming.saveAsync(cb));
+    }
+  } catch {
+    // Non-blocking fallback
+  }
 }
 
-function consumePendingHandoff() {
-  try {
-    if (typeof localStorage === "undefined") return null;
-    const raw = localStorage.getItem(PENDING_STORAGE_KEY);
+async function consumePendingHandoff() {
+  const parseValid = (raw) => {
     if (!raw) return null;
-    localStorage.removeItem(PENDING_STORAGE_KEY);
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed.ts !== "number" || Date.now() - parsed.ts > PENDING_TTL_MS) {
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (!parsed || typeof parsed.ts !== "number" || Date.now() - parsed.ts > PENDING_TTL_MS) {
+        return null;
+      }
+      return parsed;
+    } catch {
       return null;
     }
-    return parsed;
+  };
+
+  let found = null;
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(PENDING_STORAGE_KEY);
+      if (raw) {
+        localStorage.removeItem(PENDING_STORAGE_KEY);
+        found = parseValid(raw);
+      }
+    }
   } catch {
-    return null;
+    // Ignore
   }
+
+  try {
+    const roaming = Office.context?.roamingSettings;
+    if (roaming) {
+      const rawRoaming = roaming.get(PENDING_STORAGE_KEY);
+      if (rawRoaming) {
+        roaming.remove(PENDING_STORAGE_KEY);
+        await callOfficeAsync((cb) => roaming.saveAsync(cb)).catch(() => {});
+        if (!found) {
+          found = parseValid(rawRoaming);
+        }
+      }
+    }
+  } catch {
+    // Ignore
+  }
+
+  return found;
 }
 
 function clampNotification(text, max = 145) {
@@ -1066,8 +1107,8 @@ async function applyComposeSwitch(item, preset = null) {
 
   const summary =
     cc.length > 0
-      ? `Client : ${to.join(", ")} | CC : ${cc.join(", ")}`
-      : `Client : ${to.join(", ")}`;
+      ? `[${VERSION}] Client : ${to.join(", ")} | CC : ${cc.join(", ")}`
+      : `[${VERSION}] Client : ${to.join(", ")}`;
   await showNotification(item, summary);
   return true;
 }
@@ -1103,13 +1144,13 @@ async function replyToClientFromRead(event) {
       const count = analysis.blocks?.length ?? 0;
       const hint =
         count === 0
-          ? "Aucun bloc transféré (De:/From:) trouvé dans ce mail."
-          : `Bloc transféré trouvé (${count}), mais aucune adresse e-mail client détectée.`;
+          ? `[${VERSION}] Aucun bloc transféré (De:/From:) trouvé dans ce mail.`
+          : `[${VERSION}] Bloc transféré trouvé (${count}), mais aucune adresse client détectée.`;
       await showNotification(item, hint, true);
       return;
     }
 
-    savePendingHandoff({
+    await savePendingHandoff({
       to: analysis.to,
       cc: analysis.cc,
       bcc: analysis.bcc,
@@ -1122,7 +1163,7 @@ async function replyToClientFromRead(event) {
     console.error("[replyToClientFromRead]", err);
     await showNotification(
       item,
-      `Erreur ouverture réponse client : ${err.message}`,
+      `[${VERSION}] Erreur ouverture réponse client : ${err.message}`,
       true,
     );
   } finally {
@@ -1142,7 +1183,7 @@ async function replyToClientFromCompose(event) {
     console.error("[replyToClientFromCompose]", err);
     await showNotification(
       item,
-      `Erreur mise à jour brouillon : ${err.message}`,
+      `[${VERSION}] Erreur mise à jour brouillon : ${err.message}`,
       true,
     );
   } finally {
@@ -1153,8 +1194,8 @@ async function replyToClientFromCompose(event) {
 /**
  * Événement OnNewMessageCompose :
  * 1) Si le brouillon vient d'être ouvert par « Répondre au client » en mode lecture
- *    (flag TTL 20s dans localStorage), applique automatiquement la bascule vers le client
- *    sur la vraie réponse Outlook (fil conservé, signature en haut, interligne natif).
+ *    (flag TTL 20s dans localStorage / roamingSettings), applique automatiquement la bascule
+ *    vers le client sur la vraie réponse Outlook (fil conservé, signature en haut, interligne natif).
  * 2) Sinon, ne fait rien sur les e-mails / réponses normaux.
  */
 async function onNewMessageCompose(event) {
@@ -1162,10 +1203,10 @@ async function onNewMessageCompose(event) {
   try {
     if (!item?.body) return;
 
-    const pending = consumePendingHandoff();
+    const pending = await consumePendingHandoff();
     if (pending) {
-      // Laisse Outlook finir d'injecter la signature et le corps cité si nécessaire
-      const waitSteps = [150, 250, 350];
+      // Laisse Outlook finir d'injecter la signature et le corps cité avant setBodyAsync
+      const waitSteps = [250, 300, 350];
       for (let i = 0; i < waitSteps.length; i++) {
         await delay(waitSteps[i]);
         const html = await getBodyAsync(item, Office.CoercionType.Html).catch(() => "");
