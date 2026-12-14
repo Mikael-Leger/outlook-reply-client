@@ -7,7 +7,7 @@
   xsi:type="MailApp">
 
   <Id>f3b8c2a1-7e44-4d9c-9a12-6e8b5f10c3d9</Id>
-  <Version>1.0.1.0</Version>
+  <Version>1.0.2.0</Version>
   <ProviderName>ReplyClient</ProviderName>
   <DefaultLocale>fr-FR</DefaultLocale>
   <DisplayName DefaultValue="Répondre au client"/>
