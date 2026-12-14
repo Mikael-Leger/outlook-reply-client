@@ -4,6 +4,7 @@ import {
   analyzeForwardedEmail,
   buildReplySubject,
   htmlToStructuredText,
+  moveTrailingSignatureAboveQuote,
   parseHeaderBlocks,
 } from "../src/parser.js";
 
@@ -351,5 +352,71 @@ describe("Outlook Reply Client — parser & cleaner", () => {
     const txt = htmlToStructuredText("<p><b>De</b>&nbsp;: Jean &lt;jean@test.fr&gt;<br><b>Objet</b> : Bonjour</p>");
     assert.match(txt, /De\s*:\s*Jean <jean@test.fr>/);
     assert.match(txt, /Objet\s*:\s*Bonjour/);
+  });
+
+  it("Mode lecture : utilise un <div> interligne simple (jamais <p>) et retire les <style> du mail cité", () => {
+    const htmlBody = `
+      <div>Note du collègue</div>
+      <div id="divRplyFwdMsg">
+        <b>De :</b> Client &lt;client@acme.fr&gt;<br>
+        <b>À :</b> Paul &lt;paul@boite.fr&gt;<br>
+        <b>Objet :</b> Interligne
+      </div>
+      <style>p, div { line-height: 1.5 !important; margin-bottom: 12pt; }</style>
+      <div>Texte du client</div>
+    `;
+
+    const res = analyzeForwardedEmail({
+      mode: "read",
+      htmlBody,
+      currentSubject: "TR: Interligne",
+      selfEmail: "moi@boite.fr",
+      colleagueEmails: ["paul@boite.fr"],
+    });
+
+    assert.equal(res.ok, true);
+    assert.ok(!res.htmlBody.startsWith("<p>"));
+    assert.match(res.htmlBody, /^<div[^>]*line-height:normal;margin:0;[^>]*><br><\/div>/);
+    assert.doesNotMatch(res.htmlBody, /<style\b/i);
+    assert.match(res.htmlBody, /id="reply-client-start"/);
+    assert.match(res.htmlBody, /id="reply-client-end"/);
+  });
+
+  it("moveTrailingSignatureAboveQuote déplace la signature ajoutée en bas par Outlook au-dessus du fil", () => {
+    const htmlWithSignatureAtBottom = `
+      <html><body>
+        <div style="line-height:normal;margin:0;"><br></div>
+        <div id="reply-client-start"></div>
+        <hr style="display:inline-block;width:98%">
+        <div id="divRplyFwdMsg"><b>De :</b> Client &lt;client@acme.fr&gt;</div>
+        <div>Tout le fil de discussion du client...</div>
+        <div id="reply-client-end"></div>
+        <div id="Signature"><div>Cordialement,<br><strong>Mikael</strong></div></div>
+      </body></html>
+    `;
+
+    const res = moveTrailingSignatureAboveQuote(htmlWithSignatureAtBottom);
+    assert.equal(res.hasMarker, true);
+    assert.equal(res.moved, true);
+    assert.doesNotMatch(res.html, /reply-client-start/);
+    assert.doesNotMatch(res.html, /reply-client-end/);
+
+    const sigIdx = res.html.indexOf('id="Signature"');
+    const appendIdx = res.html.indexOf('id="appendonsend"');
+    const hrIdx = res.html.indexOf("<hr");
+    const quoteIdx = res.html.indexOf("Tout le fil de discussion du client");
+
+    assert.ok(sigIdx > 0);
+    assert.ok(sigIdx < appendIdx);
+    assert.ok(appendIdx < hrIdx);
+    assert.ok(hrIdx < quoteIdx);
+  });
+
+  it("moveTrailingSignatureAboveQuote ne touche pas aux e-mails normaux sans marqueur", () => {
+    const normalDraft = '<div>Bonjour,</div><div id="Signature">Mikael</div>';
+    const res = moveTrailingSignatureAboveQuote(normalDraft);
+    assert.equal(res.hasMarker, false);
+    assert.equal(res.moved, false);
+    assert.equal(res.html, normalDraft);
   });
 });

@@ -1,5 +1,5 @@
 import { DEFAULT_CONFIG } from "./config.js";
-import { analyzeForwardedEmail } from "./parser.js";
+import { analyzeForwardedEmail, moveTrailingSignatureAboveQuote } from "./parser.js";
 
 function callOfficeAsync(fn) {
   return new Promise((resolve, reject) => {
@@ -223,18 +223,65 @@ export async function replyToClientFromCompose(event) {
   }
 }
 
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Événement OnNewMessageCompose : lorsqu'un brouillon vient d'être ouvert par
+ * « Répondre au client » (mode lecture), déplace la signature ajoutée en bas
+ * par Outlook juste au-dessus du fil cité. Ne fait rien sur les autres mails.
+ */
+export async function onNewMessageCompose(event) {
+  const item = Office.context.mailbox?.item;
+  try {
+    if (!item?.body) return;
+
+    const retryDelays = [0, 250, 350, 450];
+    for (let i = 0; i < retryDelays.length; i++) {
+      if (retryDelays[i] > 0) {
+        await delay(retryDelays[i]);
+      }
+
+      const htmlBody = await getBodyAsync(item, Office.CoercionType.Html).catch(() => "");
+      const isLastAttempt = i === retryDelays.length - 1;
+      const result = moveTrailingSignatureAboveQuote(htmlBody, isLastAttempt);
+
+      if (!result.hasMarker) {
+        return;
+      }
+
+      if (result.moved) {
+        await setBodyAsync(item, result.html);
+        return;
+      }
+
+      if (isLastAttempt && result.html !== htmlBody) {
+        await setBodyAsync(item, result.html);
+      }
+    }
+  } catch (err) {
+    console.error("[onNewMessageCompose]", err);
+  } finally {
+    if (event?.completed) event.completed();
+  }
+}
+
 function registerActions() {
   if (typeof globalThis !== "undefined") {
     globalThis.replyToClientFromRead = replyToClientFromRead;
     globalThis.replyToClientFromCompose = replyToClientFromCompose;
+    globalThis.onNewMessageCompose = onNewMessageCompose;
   }
   if (typeof window !== "undefined") {
     window.replyToClientFromRead = replyToClientFromRead;
     window.replyToClientFromCompose = replyToClientFromCompose;
+    window.onNewMessageCompose = onNewMessageCompose;
   }
   if (typeof Office !== "undefined" && Office.actions?.associate) {
     Office.actions.associate("replyToClientFromRead", replyToClientFromRead);
     Office.actions.associate("replyToClientFromCompose", replyToClientFromCompose);
+    Office.actions.associate("onNewMessageCompose", onNewMessageCompose);
   }
 }
 

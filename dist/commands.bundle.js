@@ -548,6 +548,15 @@ function balanceTrailingDivClosers(fragment) {
   return out;
 }
 
+const COMPOSE_TOP_HTML =
+  '<div style="font-family:Aptos,Aptos_EmbeddedFont,Aptos_MSFontService,Calibri,Helvetica,sans-serif;font-size:12pt;color:#000000;line-height:normal;margin:0;"><br></div>';
+const QUOTE_START_MARKER = '<div id="reply-client-start"></div>';
+const QUOTE_END_MARKER = '<div id="reply-client-end"></div>';
+
+function stripStyleTags(html) {
+  return String(html || "").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+}
+
 function splitHtmlEnvelope(html) {
   const bodyOpenMatch = html.match(/<body\b[^>]*>/i);
   const bodyCloseMatch = html.match(/<\/body>/i);
@@ -583,8 +592,9 @@ function ensureSizeLimit(html, maxBytes) {
   // Pass 2: clean plain-text fallback wrapped in minimal HTML so displayNewMessageForm never fails
   const plain = htmlToStructuredText(compact);
   const note =
-    "<p><em>[Corps HTML volumineux simplifié — pour conserver la mise en forme complète et les pièces jointes, utilisez « Répondre » puis cliquez sur « Répondre au client ».]</em></p>";
-  const headerOverhead = encoder.encode(`<p><br></p><hr>${note}<pre></pre>`).length + 200;
+    '<div style="font-style:italic;margin:0 0 8px 0;">[Corps HTML volumineux simplifié — pour conserver la mise en forme complète et les pièces jointes, utilisez « Répondre » puis cliquez sur « Répondre au client ».]</div>';
+  const headerOverhead =
+    encoder.encode(`${COMPOSE_TOP_HTML}${QUOTE_START_MARKER}<hr>${note}<pre></pre>${QUOTE_END_MARKER}`).length + 250;
   const budget = Math.max(1000, maxBytes - headerOverhead);
 
   let safeText = escapeHtml(plain);
@@ -596,13 +606,15 @@ function ensureSizeLimit(html, maxBytes) {
   }
 
   return {
-    html: `<p><br></p><hr style="display:inline-block;width:98%">${note}<div style="white-space:pre-wrap;font-family:Segoe UI,Arial,sans-serif;font-size:10.5pt">${safeText}</div>`,
+    html: `${COMPOSE_TOP_HTML}${QUOTE_START_MARKER}<hr style="display:inline-block;width:98%">${note}<div style="white-space:pre-wrap;font-family:Segoe UI,Arial,sans-serif;font-size:10.5pt;line-height:normal">${safeText}</div>${QUOTE_END_MARKER}`,
     truncated: true,
   };
 }
 
 /**
  * Cleans the forwarded email HTML for Read mode (creates the reply htmlBody).
+ * Uses a single-spaced <div> (never <p>) and strips quoted <style> blocks to avoid 1.5x line spacing.
+ * Wraps the quoted thread in markers so onNewMessageCompose can move Outlook's auto-signature above the thread.
  */
 function buildReadReplyHtml(rawHtml, clientBlock, options = {}) {
   const stripColleagueMessage = options.stripColleagueMessage ?? DEFAULT_CONFIG.stripColleagueMessage;
@@ -618,11 +630,110 @@ function buildReadReplyHtml(rawHtml, clientBlock, options = {}) {
     }
   }
 
+  quoted = stripStyleTags(quoted);
+
   const hasLeadingHr = /^\s*<hr\b/i.test(quoted);
   const separator = hasLeadingHr ? "" : '<hr style="display:inline-block;width:98%" tabindex="-1">';
-  const combined = `<p><br></p>${separator}${quoted}`;
+  const combined = `${COMPOSE_TOP_HTML}${QUOTE_START_MARKER}${separator}${quoted}${QUOTE_END_MARKER}`;
 
   return ensureSizeLimit(combined, maxBytes);
+}
+
+/**
+ * Extracts a balanced <div ... id="Signature">...</div> block starting at `startIdx`.
+ */
+function extractBalancedDiv(html, startIdx) {
+  const tagRegex = /<(\/?)div\b[^>]*>/gi;
+  tagRegex.lastIndex = startIdx;
+  let depth = 0;
+  let match;
+  while ((match = tagRegex.exec(html)) !== null) {
+    if (match[1] === "/") {
+      depth--;
+      if (depth === 0) {
+        return {
+          start: startIdx,
+          end: match.index + match[0].length,
+          content: html.slice(startIdx, match.index + match[0].length),
+        };
+      }
+    } else {
+      depth++;
+    }
+  }
+  return null;
+}
+
+function hasVisibleHtmlContent(fragment) {
+  if (!fragment) return false;
+  if (/<img\b/i.test(fragment)) return true;
+  const visible = decodeHtmlEntities(fragment.replace(/<[^>]+>/g, " "))
+    .replace(/\u00a0/g, " ")
+    .trim();
+  return visible.length > 0;
+}
+
+/**
+ * Reorders a draft opened by displayNewMessageForm so Outlook's auto-appended signature
+ * sits ABOVE the quoted client thread (right under the compose area) instead of at the bottom.
+ */
+function moveTrailingSignatureAboveQuote(rawHtml, stripMarkersIfEmpty = false) {
+  if (!rawHtml || !/id\s*=\s*["']reply-client-start["']/i.test(rawHtml)) {
+    return { hasMarker: false, moved: false, html: rawHtml };
+  }
+
+  const { prefix, body, suffix } = splitHtmlEnvelope(rawHtml);
+
+  const startMatch = body.match(/<div\b[^>]*id\s*=\s*["']reply-client-start["'][^>]*>\s*<\/div>/i);
+  if (!startMatch) {
+    return { hasMarker: false, moved: false, html: rawHtml };
+  }
+
+  const startIdx = startMatch.index;
+  const startEnd = startIdx + startMatch[0].length;
+  const endMatch = body.match(/<div\b[^>]*id\s*=\s*["']reply-client-end["'][^>]*>\s*<\/div>/i);
+
+  // Case 1: both start & end markers are present — anything Outlook appended after reply-client-end is the signature
+  if (endMatch && endMatch.index >= startEnd) {
+    const endIdx = endMatch.index;
+    const endEnd = endIdx + endMatch[0].length;
+    const topPart = body.slice(0, startIdx);
+    const quotePart = body.slice(startEnd, endIdx);
+    const trailing = body.slice(endEnd);
+
+    if (hasVisibleHtmlContent(trailing)) {
+      const reordered = `${prefix}${topPart}${trailing}<div id="appendonsend"></div>${quotePart}${suffix}`;
+      return { hasMarker: true, moved: true, html: reordered };
+    }
+
+    if (stripMarkersIfEmpty) {
+      const cleaned = `${prefix}${topPart}<div id="appendonsend"></div>${quotePart}${trailing}${suffix}`;
+      return { hasMarker: true, moved: false, html: cleaned };
+    }
+
+    return { hasMarker: true, moved: false, html: rawHtml };
+  }
+
+  // Case 2: fallback if Outlook stripped reply-client-end but kept <div id="Signature"> after reply-client-start
+  const afterStart = body.slice(startEnd);
+  const sigOpenMatch = afterStart.match(/<div\b[^>]*id\s*=\s*["']Signature["'][^>]*>/i);
+  if (sigOpenMatch) {
+    const absSigStart = startEnd + sigOpenMatch.index;
+    const sigBlock = extractBalancedDiv(body, absSigStart);
+    if (sigBlock && hasVisibleHtmlContent(sigBlock.content)) {
+      const topPart = body.slice(0, startIdx);
+      const quoteWithoutSig = body.slice(startEnd, sigBlock.start) + body.slice(sigBlock.end);
+      const reordered = `${prefix}${topPart}${sigBlock.content}<div id="appendonsend"></div>${quoteWithoutSig}${suffix}`;
+      return { hasMarker: true, moved: true, html: reordered };
+    }
+  }
+
+  if (stripMarkersIfEmpty) {
+    const cleaned = `${prefix}${body.slice(0, startIdx)}<div id="appendonsend"></div>${body.slice(startEnd)}${suffix}`;
+    return { hasMarker: true, moved: false, html: cleaned };
+  }
+
+  return { hasMarker: true, moved: false, html: rawHtml };
 }
 
 /**
@@ -681,7 +792,7 @@ function buildComposeReplyHtml(rawHtml, clientBlock, colleagueBlock, options = {
   }
 
   const topPart = body.slice(0, cutStart);
-  const clientPart = balanceTrailingDivClosers(stripForwardBanner(body.slice(clientStart)));
+  const clientPart = stripStyleTags(balanceTrailingDivClosers(stripForwardBanner(body.slice(clientStart))));
   const hasLeadingHr = /^\s*<hr\b/i.test(clientPart);
   const separator = hasLeadingHr ? "" : '<hr style="display:inline-block;width:98%" tabindex="-1">';
 
@@ -996,18 +1107,65 @@ async function replyToClientFromCompose(event) {
   }
 }
 
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Événement OnNewMessageCompose : lorsqu'un brouillon vient d'être ouvert par
+ * « Répondre au client » (mode lecture), déplace la signature ajoutée en bas
+ * par Outlook juste au-dessus du fil cité. Ne fait rien sur les autres mails.
+ */
+async function onNewMessageCompose(event) {
+  const item = Office.context.mailbox?.item;
+  try {
+    if (!item?.body) return;
+
+    const retryDelays = [0, 250, 350, 450];
+    for (let i = 0; i < retryDelays.length; i++) {
+      if (retryDelays[i] > 0) {
+        await delay(retryDelays[i]);
+      }
+
+      const htmlBody = await getBodyAsync(item, Office.CoercionType.Html).catch(() => "");
+      const isLastAttempt = i === retryDelays.length - 1;
+      const result = moveTrailingSignatureAboveQuote(htmlBody, isLastAttempt);
+
+      if (!result.hasMarker) {
+        return;
+      }
+
+      if (result.moved) {
+        await setBodyAsync(item, result.html);
+        return;
+      }
+
+      if (isLastAttempt && result.html !== htmlBody) {
+        await setBodyAsync(item, result.html);
+      }
+    }
+  } catch (err) {
+    console.error("[onNewMessageCompose]", err);
+  } finally {
+    if (event?.completed) event.completed();
+  }
+}
+
 function registerActions() {
   if (typeof globalThis !== "undefined") {
     globalThis.replyToClientFromRead = replyToClientFromRead;
     globalThis.replyToClientFromCompose = replyToClientFromCompose;
+    globalThis.onNewMessageCompose = onNewMessageCompose;
   }
   if (typeof window !== "undefined") {
     window.replyToClientFromRead = replyToClientFromRead;
     window.replyToClientFromCompose = replyToClientFromCompose;
+    window.onNewMessageCompose = onNewMessageCompose;
   }
   if (typeof Office !== "undefined" && Office.actions?.associate) {
     Office.actions.associate("replyToClientFromRead", replyToClientFromRead);
     Office.actions.associate("replyToClientFromCompose", replyToClientFromCompose);
+    Office.actions.associate("onNewMessageCompose", onNewMessageCompose);
   }
 }
 
